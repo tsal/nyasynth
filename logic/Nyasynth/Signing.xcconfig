@@ -1,0 +1,5 @@
+// To sign locally, create Signing.local.xcconfig next to this file. It is git-ignored.
+// It needs one line with your Apple developer team ID:
+//
+// DEVELOPMENT_TEAM = YOUR_TEAM_ID
+#include? "Signing.local.xcconfig"

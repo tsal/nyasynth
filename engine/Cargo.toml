@@ -1,0 +1,17 @@
+[package]
+name = "nyasynth_engine"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+derive_more = "0.99"
+biquad = "0.4.0"
+ordered-float = "3.4.0"
+getrandom = "0.2.8"
+
+[target.'cfg(not(nyasynth_au))'.dependencies]
+nih_plug = { git = "https://github.com/a2aaron/nih-plug.git", rev = "2ecc194e461de1bdbc117d86449b2fb30fafb356" }
+atomic_float = "0.1.0"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(nyasynth_au)'] }

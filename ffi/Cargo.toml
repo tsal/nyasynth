@@ -1,0 +1,16 @@
+[package]
+name = "nyasynth_ffi"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+nyasynth_engine = { path = "../engine" }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(nyasynth_au)'] }
+
+[build-dependencies]
+cbindgen = "0.29.4"

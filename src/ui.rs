@@ -409,15 +409,7 @@ pub fn get_editor(
     )
 }
 
-const CREDITS_TEXT: &str = r#"Determination font by Haley Wakamatsu
-behance.net/JapanYoshi
-
-Cat gif of Baksik originally from Meowsynth
-web.archive.org/web/20120930004514/myspace.com/baksik
-
-Nyasynth programmed by a2aaron
-github.com/a2aaron/nyasynth
-"#;
+const CREDITS_TEXT: &str = include_str!("../assets/credits.txt");
 
 fn image_shape(texture_handle: TextureHandle, rect: Rect) -> Shape {
     Shape::image(

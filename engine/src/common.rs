@@ -1,8 +1,10 @@
 use std::ops::{Add, Mul, Sub};
 
+#[cfg(not(nyasynth_au))]
 use atomic_float::AtomicF32;
 use biquad::ToHertz;
 use derive_more::{Add, From, Into, Sub};
+#[cfg(not(nyasynth_au))]
 use nih_plug::{
     nih_debug_assert,
     prelude::{Enum, FloatRange, Smoothable},
@@ -140,7 +142,11 @@ pub struct Pitch(pub f32);
 
 impl Pitch {
     pub fn from_note(note: Note) -> Self {
-        Pitch(midi_note_to_freq(note.0).log2())
+        #[cfg(not(nyasynth_au))]
+        let freq = midi_note_to_freq(note.0);
+        #[cfg(nyasynth_au)]
+        let freq = 2.0f32.powf((note.0 as f32 - 69.0) / 12.0) * 440.0;
+        Pitch(freq.log2())
     }
 
     pub fn from_hertz(hertz: Hertz) -> Self {
@@ -182,6 +188,7 @@ impl Hertz {
         Hertz::new(hz)
     }
 
+    #[cfg(not(nyasynth_au))]
     pub fn ease_exp(start: f32, end: f32) -> FloatRange {
         FloatRange::Skewed {
             min: start,
@@ -242,7 +249,10 @@ impl Pitchbend {
     /// The pitchbend value is assumed such that 0.5 is considered to be "no bend", 0.0 is "max
     /// downward bend", and 1.0 is "max upward bend".
     pub fn from_zero_one_range(value: f32) -> Pitchbend {
+        #[cfg(not(nyasynth_au))]
         nih_debug_assert!(0.0 <= value && value <= 1.0);
+        #[cfg(nyasynth_au)]
+        debug_assert!(0.0 <= value && value <= 1.0);
         Pitchbend((value * 2.0) - 1.0)
     }
 }
@@ -253,6 +263,7 @@ impl Default for Pitchbend {
     }
 }
 
+#[cfg(not(nyasynth_au))]
 impl Smoothable for Pitchbend {
     type Atomic = AtomicPitchbend;
 
@@ -278,8 +289,10 @@ impl Smoothable for Pitchbend {
     }
 }
 
+#[cfg(not(nyasynth_au))]
 pub struct AtomicPitchbend(AtomicF32);
 
+#[cfg(not(nyasynth_au))]
 impl Default for AtomicPitchbend {
     fn default() -> Self {
         Self(AtomicF32::from(0.0))
@@ -382,17 +395,18 @@ impl std::ops::Div<Decibel> for Decibel {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Enum)]
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(not(nyasynth_au), derive(Enum))]
 pub enum FilterType {
-    #[name = "Low Pass (Single Pole)"]
+    #[cfg_attr(not(nyasynth_au), name = "Low Pass (Single Pole)")]
     SinglePoleLowPass,
-    #[name = "Low Pass"]
+    #[cfg_attr(not(nyasynth_au), name = "Low Pass")]
     LowPass,
-    #[name = "High Pass"]
+    #[cfg_attr(not(nyasynth_au), name = "High Pass")]
     HighPass,
-    #[name = "Band Pass"]
+    #[cfg_attr(not(nyasynth_au), name = "Band Pass")]
     BandPass,
-    #[name = "Notch"]
+    #[cfg_attr(not(nyasynth_au), name = "Notch")]
     Notch,
 }
 

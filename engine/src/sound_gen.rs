@@ -1,4 +1,5 @@
 use biquad::{Biquad, DirectForm1, ToHertz, Q_BUTTERWORTH_F32};
+#[cfg(not(nyasynth_au))]
 use nih_plug::prelude::Enum;
 
 use crate::{
@@ -538,7 +539,8 @@ enum NoteState {
     Released(SampleTime),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Enum)]
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(not(nyasynth_au), derive(Enum))]
 pub enum NoteShape {
     /// A sine wave
     Sine,
