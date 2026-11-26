@@ -8,21 +8,9 @@
 import SwiftUI
 import AudioToolbox
 
-/// Base-class for SwiftUI-capable AUParameterNodes
-///
-/// This implementation provides a central point AUParameterGroup nodes to build a set of
-/// observable children, and also enables us to traverse the parameter tree using dynamicMemberLookup
-/// and subscript notation (i.e. parameterTree.paramGroup.parameter)
-///
-/// This does *not* provide any of Swift's usual type-safety benefits, and may result in fatal errors if the
-/// implementation attempts to access the subscript of an ObservableAUParameter (which has no children, as it's not a group).
 @MainActor
-@dynamicMemberLookup
 class ObservableAUParameterNode {
 
-    /// Create an ObservableAUParameterNode
-    ///
-    /// This creates the appropriate subclass, depending on the type of the passed in AUParameterNode
     class func create(_ parameterNode: AUParameterNode) -> ObservableAUParameterNode {
         switch parameterNode {
         case let parameter as AUParameter:
@@ -33,66 +21,8 @@ class ObservableAUParameterNode {
             fatalError("Unexpected AUParameterNode subclass")
         }
     }
-
-    subscript<T>(dynamicMember identifier: String) -> T {
-        guard let groupSelf = self as? ObservableAUParameterGroup else {
-            fatalError("Calling subscript is only supported on ObservableAUParameterGroups, you called it on \(self)")
-        }
-
-        guard let node = groupSelf.children[identifier] else {
-            if groupSelf.children.isEmpty {
-                fatalError("This group has no children")
-            }
-
-            let availableChildren = groupSelf.children.keys.joined(separator: "\n")
-
-            print("Parameter Group \(groupSelf) doesn't have a child node named \(identifier), did you mean one of: \n \(availableChildren)")
-            fatalError()
-        }
-
-        guard let subNode = node as? T else {
-            fatalError("Parameter node named \(identifier) cannot be converted to the requested type")
-        }
-
-        return subNode
-    }
-
-    subscript(dynamicMember identifier: String) -> ObservableAUParameterNode {
-        guard let groupSelf = self as? ObservableAUParameterGroup else {
-            fatalError("Calling subscript is only supported on ObservableAUParameterGroups, you called it on \(self)")
-        }
-
-        guard let parameter = groupSelf.children[identifier] else {
-            if groupSelf.children.isEmpty {
-                fatalError("This group has no children")
-            }
-
-            let availableChildren = groupSelf.children.keys.joined(separator: "\n")
-
-            print("Parameter Group \(groupSelf) doesn't have a child node named \(identifier), did you mean one of: \n \(availableChildren)")
-            fatalError()
-        }
-
-        return parameter
-    }
-
-    private func asParameter() -> ObservableAUParameter {
-        guard let parameter = self as? ObservableAUParameter else {
-            fatalError("Node is not a parameter")
-        }
-        return parameter
-    }
-
-    subscript(dynamicMember keyPath: ReferenceWritableKeyPath<ObservableAUParameter, Float>) -> Float {
-        get { self.asParameter()[keyPath: keyPath] }
-        set { self.asParameter()[keyPath: keyPath] = newValue }
-    }
 }
 
-/// An Observable version of AUParameterGroup
-///
-/// The primary purpose here is to expose observable versions of the group's child parameters.
-///
 final class ObservableAUParameterGroup: ObservableAUParameterNode {
 
     private(set) var children: [String: ObservableAUParameterNode]
@@ -105,16 +35,27 @@ final class ObservableAUParameterGroup: ObservableAUParameterNode {
             dict[node.identifier] = observableNode
         }
     }
+
+    func parameter(_ id: ParamId) -> ObservableAUParameter {
+        guard let parameter = find(AUParameterAddress(id.rawValue)) else {
+            fatalError("No parameter with address \(id.rawValue) in the parameter tree")
+        }
+        return parameter
+    }
+
+    private func find(_ address: AUParameterAddress) -> ObservableAUParameter? {
+        for child in children.values {
+            if let parameter = child as? ObservableAUParameter, parameter.address == address {
+                return parameter
+            }
+            if let group = child as? ObservableAUParameterGroup, let parameter = group.find(address) {
+                return parameter
+            }
+        }
+        return nil
+    }
 }
 
-/// An Observable version of AUParameter
-///
-/// ObservableAUParameter is intended to be used directly in SwiftUI views as an ObservedObject,
-/// allowing us to expose a binding to the parameter's value, as well as associated parameter data,
-/// like the minimum, maximum, and default values for the parameter.
-///
-/// The ObservableAUParameter can also manage automation event types by calling
-/// `onEditingChanged()` whenever a UI element will change its editing state.
 @Observable
 final class ObservableAUParameter: ObservableAUParameterNode {
 
@@ -122,6 +63,7 @@ final class ObservableAUParameter: ObservableAUParameterNode {
     private var observerToken: AUParameterObserverToken!
     private var editingState: EditingState = .inactive
 
+    let address: AUParameterAddress
     let min: AUValue
     let max: AUValue
     let displayName: String
@@ -131,6 +73,7 @@ final class ObservableAUParameter: ObservableAUParameterNode {
     init(_ parameter: AUParameter) {
         self.parameter = parameter
         self.value = parameter.value
+        self.address = parameter.address
         self.min = parameter.minValue
         self.max = parameter.maxValue
         self.displayName = parameter.displayName
@@ -226,7 +169,6 @@ final class ObservableAUParameter: ObservableAUParameterNode {
 }
 
 extension AUAudioUnit {
-    // Can we subclass the Parameter tree to set that on the AUAudioUnit?
 
     @MainActor var observableParameterTree: ObservableAUParameterGroup? {
         guard let paramTree = self.parameterTree else { return nil }

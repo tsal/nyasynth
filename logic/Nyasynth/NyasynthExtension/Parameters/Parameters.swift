@@ -14,7 +14,7 @@ private let vibratoRateNames = ["4 bar", "2 bar", "1 bar", "1/2", "1/4", "1/8", 
 private let filterTypeNames = ["Low Pass (Single Pole)", "Low Pass", "High Pass", "Band Pass", "Notch"]
 private let noteShapeNames = ["Sine", "Sawtooth", "Triangle"]
 
-let NyasynthExtensionParameterSpecs = ParameterTreeSpec {
+let NyasynthExtensionParameterSpecs = validated(ParameterTreeSpec {
     ParameterGroupSpec(identifier: "global", name: "Global") {
         ParameterSpec(
             address: MeowAttack,
@@ -212,6 +212,30 @@ let NyasynthExtensionParameterSpecs = ParameterTreeSpec {
             valueStrings: noteShapeNames
         )
     }
+})
+
+extension ParameterTreeSpec {
+    var allParameterSpecs: [ParameterSpec] {
+        children
+            .compactMap { $0 as? ParameterGroupSpec }
+            .flatMap { $0.children }
+            .compactMap { $0 as? ParameterSpec }
+    }
+
+    func spec(_ id: ParamId) -> ParameterSpec {
+        guard let spec = allParameterSpecs.first(where: { $0.address == AUParameterAddress(id.rawValue) }) else {
+            fatalError("No parameter spec for ParamId \(id.rawValue)")
+        }
+        return spec
+    }
+}
+
+private func validated(_ tree: ParameterTreeSpec) -> ParameterTreeSpec {
+    let addresses = Set(tree.allParameterSpecs.map(\.address))
+    for rawValue in 0..<UInt32(PARAM_COUNT) {
+        precondition(addresses.contains(AUParameterAddress(rawValue)), "Parameters.swift has no spec for ParamId \(rawValue)")
+    }
+    return tree
 }
 
 extension ParameterSpec {

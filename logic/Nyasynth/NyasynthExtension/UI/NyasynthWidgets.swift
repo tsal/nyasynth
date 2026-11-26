@@ -7,12 +7,8 @@ struct ParameterScale {
     let logarithmic: Bool
     let valueStrings: [String]?
 
-    init(identifier: String) {
-        let spec = NyasynthExtensionParameterSpecs.children
-            .compactMap { $0 as? ParameterGroupSpec }
-            .flatMap { $0.children }
-            .compactMap { $0 as? ParameterSpec }
-            .first { $0.identifier == identifier }!
+    init(_ id: ParamId) {
+        let spec = NyasynthExtensionParameterSpecs.spec(id)
         min = spec.minValue
         max = spec.maxValue
         logarithmic = spec.flags.contains(.flag_DisplayLogarithmic)

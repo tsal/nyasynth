@@ -1,4 +1,4 @@
-import AppKit
+import SwiftUI
 import CoreText
 
 let NyasynthScreenSize = CGSize(width: 450, height: 300)
@@ -73,16 +73,19 @@ final class NyasynthAssets {
     static let shared = NyasynthAssets()
 
     let layout: NyasynthLayout
-    let background: NSImage
-    let polycatOn: NSImage
-    let cats: [[NSImage]]
+    let background: PlatformImage
+    let polycatOn: PlatformImage
+    let cats: [[PlatformImage]]
     let credits: String
 
     private init() {
         let directory = Bundle(for: NyasynthExtensionAudioUnit.self).resourceURL!.appendingPathComponent("assets")
 
-        func image(_ path: String) -> NSImage {
-            NSImage(contentsOf: directory.appendingPathComponent(path)) ?? NSImage()
+        func image(_ path: String) -> PlatformImage {
+            guard let data = try? Data(contentsOf: directory.appendingPathComponent(path)) else {
+                return PlatformImage()
+            }
+            return PlatformImage(data: data) ?? PlatformImage()
         }
 
         layout = NyasynthLayout(spineJSON: try! Data(contentsOf: directory.appendingPathComponent("Spine.json")))
@@ -98,7 +101,7 @@ final class NyasynthAssets {
         CTFontManagerRegisterFontsForURL(directory.appendingPathComponent("DTM-Mono.otf") as CFURL, .process, nil)
     }
 
-    func catFrame(set: Int, envelope: Float) -> NSImage {
+    func catFrame(set: Int, envelope: Float) -> PlatformImage {
         let frames = cats[set]
         let index = Int((envelope * Float(frames.count - 1)).rounded(.down))
         return frames[min(max(index, 0), frames.count - 1)]

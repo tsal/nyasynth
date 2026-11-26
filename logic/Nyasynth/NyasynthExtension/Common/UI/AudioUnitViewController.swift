@@ -20,37 +20,6 @@ public class AudioUnitViewController: AUViewController, AUAudioUnitFactory {
     
     private var observation: NSKeyValueObservation?
 
-	/* iOS View lifcycle
-	public override func viewWillAppear(_ animated: Bool) {
-		super.viewWillAppear(animated)
-
-		// Recreate any view related resources here..
-	}
-
-	public override func viewDidDisappear(_ animated: Bool) {
-		super.viewDidDisappear(animated)
-
-		// Destroy any view related content here..
-	}
-	*/
-
-	/* macOS View lifcycle
-	public override func viewWillAppear() {
-		super.viewWillAppear()
-		
-		// Recreate any view related resources here..
-	}
-
-	public override func viewDidDisappear() {
-		super.viewDidDisappear()
-
-		// Destroy any view related content here..
-	}
-	*/
-
-	deinit {
-	}
-
     public override func viewDidLoad() {
         super.viewDidLoad()
         

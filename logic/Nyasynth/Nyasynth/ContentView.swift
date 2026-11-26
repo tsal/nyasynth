@@ -46,7 +46,9 @@ struct ContentView: View {
             }
             .padding(doubleMargin)
             
-            if hostModel.viewModel.showMIDIContols {
+            if !hostModel.isEngineRunning {
+                ProgressView()
+            } else {
                 HStack {
                     Text("Hold to Play")
                         .padding()

@@ -6,6 +6,7 @@
 //
 
 import AVFoundation
+import CoreAudioKit
 
 public class NyasynthExtensionAudioUnit: AUAudioUnit, @unchecked Sendable
 {
@@ -66,6 +67,10 @@ public class NyasynthExtensionAudioUnit: AUAudioUnit, @unchecked Sendable
         return TimeInterval(NYASYNTH_LATENCY_SAMPLES) / outputBus!.format.sampleRate
     }
 
+    public override func supportedViewConfigurations(_ availableViewConfigurations: [AUAudioUnitViewConfiguration]) -> IndexSet {
+        return IndexSet(integersIn: 0..<availableViewConfigurations.count)
+    }
+
     // MARK: - Rendering
     public override var internalRenderBlock: AUInternalRenderBlock {
         return processHelper!.internalRenderBlock()
@@ -74,12 +79,8 @@ public class NyasynthExtensionAudioUnit: AUAudioUnit, @unchecked Sendable
     // Allocate resources required to render.
     // Subclassers should call the superclass implementation.
     public override func allocateRenderResources() throws {
-		let outputChannelCount = self.outputBusses[0].format.channelCount
-		
 		kernel.setMusicalContextBlock(self.musicalContextBlock)
-		kernel.initialize(Int32(outputChannelCount), outputBus!.format.sampleRate)
-
-        processHelper?.setChannelCount(0, self.outputBusses[0].format.channelCount)
+		kernel.initialize(outputBus!.format.sampleRate)
 
 		try super.allocateRenderResources()
 	}

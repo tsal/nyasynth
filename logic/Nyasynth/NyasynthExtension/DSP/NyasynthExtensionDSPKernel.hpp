@@ -10,6 +10,7 @@
 #import <AudioToolbox/AudioToolbox.h>
 #import <algorithm>
 #import <cstdint>
+#import <vector>
 
 #import "nyasynth.h"
 
@@ -23,13 +24,20 @@ public:
         mEngine = engine;
     }
 
-    void initialize(int channelCount, double inSampleRate) {
-        mSampleRate = inSampleRate;
+    void initialize(double inSampleRate) {
         nyasynth_set_sample_rate(mEngine, (float)inSampleRate);
+        mOwnedLeft.assign(mMaxFramesToRender, 0.f);
+        mOwnedRight.assign(mMaxFramesToRender, 0.f);
     }
 
     void deInitialize() {
         nyasynth_all_notes_off(mEngine);
+        mOwnedLeft = std::vector<float>();
+        mOwnedRight = std::vector<float>();
+    }
+
+    float *ownedOutputBuffer(UInt32 channel) {
+        return channel == 0 ? mOwnedLeft.data() : mOwnedRight.data();
     }
 
     // MARK: - Bypass
@@ -93,10 +101,11 @@ public:
     // MARK: - Member Variables
     AUHostMusicalContextBlock mMusicalContextBlock;
 
-    double mSampleRate = 44100.0;
-
     bool mBypassed = false;
     AUAudioFrameCount mMaxFramesToRender = 1024;
 
     NyasynthEngine *mEngine = nullptr;
+
+    std::vector<float> mOwnedLeft;
+    std::vector<float> mOwnedRight;
 };

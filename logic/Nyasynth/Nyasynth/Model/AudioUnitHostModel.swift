@@ -19,8 +19,6 @@ class AudioUnitHostModel {
     /// The model providing information about the current Audio Unit
     var viewModel = AudioUnitViewModel()
 
-    var isPlaying: Bool { playEngine.isPlaying }
-    
     var audioUnitCrashed = false
 
     private(set) var isPlayingSinister = false
@@ -29,9 +27,6 @@ class AudioUnitHostModel {
     let type: String
     let subType: String
     let manufacturer: String
-
-    let wantsMIDI: Bool
-    let isFreeRunning: Bool
 
     let auValString: String
     
@@ -44,16 +39,6 @@ class AudioUnitHostModel {
         self.type = type
         self.subType = subType
         self.manufacturer = manufacturer
-
-        let wantsMIDI = type.fourCharCode == kAudioUnitType_MIDIProcessor ||
-        type.fourCharCode == kAudioUnitType_MusicDevice ||
-        type.fourCharCode == kAudioUnitType_MusicEffect
-        self.wantsMIDI = wantsMIDI
-
-        let isFreeRunning = type.fourCharCode == kAudioUnitType_MIDIProcessor ||
-        type.fourCharCode == kAudioUnitType_MusicDevice ||
-        type.fourCharCode == kAudioUnitType_Generator
-        self.isFreeRunning = isFreeRunning
 
         auValString = "\(type) \(subType) \(manufacturer)"
 
@@ -72,14 +57,11 @@ class AudioUnitHostModel {
                     self.currentValidationData = validationData
                 }
             }
-                self.viewModel = AudioUnitViewModel(showMIDIContols: self.wantsMIDI,
-                                                    title: self.auValString,
-                                                    message: "Successfully loaded (\(self.auValString))",
-                                                    viewController: viewController)
-                
-                if self.isFreeRunning {
-                    self.playEngine.startPlaying()
-            }
+            self.viewModel = AudioUnitViewModel(title: self.auValString,
+                                                message: "Successfully loaded (\(self.auValString))",
+                                                viewController: viewController)
+
+            self.playEngine.startPlaying()
         }
     }
     
@@ -123,10 +105,9 @@ class AudioUnitHostModel {
         NotificationCenter.default.removeObserver(self, name: instanceInvalidationNotifcation, object: nil)
     }
 
+    var isEngineRunning: Bool { playEngine.isPlaying }
+
     func noteOn() {
-        if !playEngine.isPlaying {
-            playEngine.startPlaying()
-        }
         playEngine.noteOn()
     }
 
@@ -139,9 +120,6 @@ class AudioUnitHostModel {
             return
         }
         isPlayingSinister = true
-        if !playEngine.isPlaying {
-            playEngine.startPlaying()
-        }
         let previousPolycat = playEngine.setPolycat(true)
         Task {
             await playEngine.playSinister()

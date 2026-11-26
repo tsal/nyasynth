@@ -10,7 +10,6 @@
 #import <AudioToolbox/AudioToolbox.h>
 #import <AVFoundation/AVFoundation.h>
 
-#include <vector>
 #include "NyasynthExtensionDSPKernel.hpp"
 
 //MARK:- AUProcessHelper Utility Class
@@ -22,16 +21,18 @@ public:
     {
     }
     
-    void setChannelCount(UInt32 inputChannelCount, UInt32 outputChannelCount)
-    {
-        mOutputBuffers.resize(outputChannelCount);
-    }
-
     /**
-     This function handles the event list processing and rendering loop for you.
+     Renders one buffer by passing the output channels and the host's event list to the Rust engine.
      Call it inside your internalRenderBlock.
      */
     void processWithEvents(AudioBufferList* outBufferList, AudioTimeStamp const *timestamp, AUAudioFrameCount frameCount, AURenderEvent const *events) {
+        for (UInt32 channel = 0; channel < outBufferList->mNumberBuffers && channel < 2; ++channel) {
+            if (outBufferList->mBuffers[channel].mData == nullptr) {
+                outBufferList->mBuffers[channel].mData = mKernel.ownedOutputBuffer(channel);
+                outBufferList->mBuffers[channel].mDataByteSize = frameCount * sizeof(float);
+            }
+        }
+
         if (outBufferList->mNumberBuffers < 2) {
             for (UInt32 channel = 0; channel < outBufferList->mNumberBuffers; ++channel) {
                 std::fill_n((float*)outBufferList->mBuffers[channel].mData, frameCount, 0.f);
@@ -85,5 +86,4 @@ public:
 	}
 private:
     NyasynthExtensionDSPKernel& mKernel;
-    std::vector<float*> mOutputBuffers;
 };

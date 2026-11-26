@@ -60,17 +60,11 @@ public class SimplePlayEngine {
     
     var avAudioUnit: AVAudioUnit?
     
-    // Synchronizes starting/stopping the engine.
-    private let stateChangeQueue = DispatchQueue(label: "com.example.apple-samplecode.StateChangeQueue")
-    
     // Playback engine.
     private let engine = AVAudioEngine()
     
     // Whether we are playing.
     private(set) var isPlaying = false
-    
-    // This block will be called every render cycle and will receive MIDI events
-    private let midiOutBlock: AUMIDIOutputEventBlock = { sampleTime, cable, length, data in return noErr }
     
     // This block can be used to send MIDI 1.0 byte events to the Audio Unit
     var scheduleMIDIEventBlock: AUScheduleMIDIEventBlock? = nil
@@ -78,9 +72,6 @@ public class SimplePlayEngine {
     // MARK: Initialization
     
     func initComponent(type: String, subType: String, manufacturer: String) async -> ViewController? {
-        // Reset the engine to remove any configured audio units.
-        reset()
-        
         guard let component = AVAudioUnit.findComponent(type: type, subType: subType, manufacturer: manufacturer) else {
             fatalError("Failed to find component with type: \(type), subtype: \(subType), manufacturer: \(manufacturer))" )
         }
@@ -92,7 +83,7 @@ public class SimplePlayEngine {
             
             self.avAudioUnit = audioUnit
             
-            self.connect(avAudioUnit: audioUnit)
+            self.connectAudioUnit(audioUnit)
             
             return await audioUnit.loadAudioUnitViewController()
         } catch {
@@ -100,30 +91,10 @@ public class SimplePlayEngine {
         }
     }
     
-    private func setSessionActive(_ active: Bool) {
-#if os(iOS) || os(visionOS)
-        do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .default)
-            try session.setActive(active)
-        } catch {
-            fatalError("Could not set Audio Session active \(active). error: \(error).")
-        }
-#endif
-    }
-    
     // MARK: Playback State
     
     public func startPlaying() {
-        stateChangeQueue.sync {
-            if !self.isPlaying { self.startPlayingInternal() }
-        }
-    }
-    
-    public func stopPlaying() {
-        stateChangeQueue.sync {
-            if self.isPlaying { self.stopPlayingInternal() }
-        }
+        if !isPlaying { startPlayingInternal() }
     }
     
     public func noteOn(_ note: UInt8 = 72) {
@@ -182,22 +153,10 @@ public class SimplePlayEngine {
         }
     }
 
-    public func togglePlay() -> Bool {
-        if isPlaying {
-            stopPlaying()
-        } else {
-            startPlaying()
-        }
-        return isPlaying
-    }
-    
     private func startPlayingInternal() {
         guard self.avAudioUnit != nil else {
             return
         }
-        
-        // assumptions: we are protected by stateChangeQueue. we are not playing.
-        setSessionActive(true)
         
         let hardwareFormat = engine.outputNode.outputFormat(forBus: 0)
         do {
@@ -206,7 +165,33 @@ public class SimplePlayEngine {
             fatalError("Could not connect the main mixer to the output. error: \(error).")
         }
         
-        // Start the engine.
+#if os(iOS) || os(visionOS)
+        Task {
+            do {
+                try await activateSession()
+            } catch {
+                fatalError("Could not activate the Audio Session. error: \(error).")
+            }
+            startEngine()
+        }
+#else
+        startEngine()
+#endif
+    }
+
+#if os(iOS) || os(visionOS)
+    @concurrent
+    nonisolated private func activateSession() async throws {
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(.playback, mode: .default)
+        let activated = try await session.activate(options: [])
+        guard activated else {
+            fatalError("The Audio Session did not activate.")
+        }
+    }
+#endif
+
+    private func startEngine() {
         do {
             try engine.start()
         } catch {
@@ -217,39 +202,7 @@ public class SimplePlayEngine {
         isPlaying = true
     }
     
-    private func stopPlayingInternal() {
-        guard self.avAudioUnit != nil else {
-            return
-        }
-        
-        engine.stop()
-        isPlaying = false
-        setSessionActive(false)
-    }
-    
-    public func reset() {
-        connect(avAudioUnit: nil)
-    }
-    
-    public func connect(avAudioUnit: AVAudioUnit?, completion: @escaping (() -> Void) = {}) {
-        guard let avAudioUnit = self.avAudioUnit else {
-            return
-        }
-        
-        // Break the audio unit -> mixer connection
-        engine.disconnectNodeInput(engine.mainMixerNode)
-        
-        // We're done with the unit; release all references.
-        engine.detach(avAudioUnit)
-        
-        // Internal function to resume playing and call the completion handler.
-        func rewiringComplete() {
-            scheduleMIDIEventBlock = avAudioUnit.withAUAudioUnit { auAudioUnit in
-                auAudioUnit.scheduleMIDIEventBlock
-            }
-            completion()
-        }
-        
+    private func connectAudioUnit(_ avAudioUnit: AVAudioUnit) {
         let hardwareFormat = engine.outputNode.outputFormat(forBus: 0)
         
         // Connect the main mixer -> output node
@@ -257,12 +210,6 @@ public class SimplePlayEngine {
             try engine.connectNode(engine.mainMixerNode, to: engine.outputNode, format: hardwareFormat)
         } catch {
             fatalError("Could not connect the main mixer to the output. error: \(error).")
-        }
-        
-        avAudioUnit.withAUAudioUnit { auAudioUnit in
-            if !auAudioUnit.midiOutputNames.isEmpty {
-                auAudioUnit.midiOutputEventBlock = midiOutBlock
-            }
         }
         
         // Attach the AVAudioUnit the graph.
@@ -274,6 +221,9 @@ public class SimplePlayEngine {
         } catch {
             fatalError("Could not connect the audio unit to the main mixer. error: \(error).")
         }
-        rewiringComplete()
+
+        scheduleMIDIEventBlock = avAudioUnit.withAUAudioUnit { auAudioUnit in
+            auAudioUnit.scheduleMIDIEventBlock
+        }
     }
 }
